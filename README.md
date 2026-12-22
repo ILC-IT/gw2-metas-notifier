@@ -29,6 +29,23 @@ node server.js
 
 Go to **localhost:port** and select the metas and timers.
 
+# ntfy Authentication Configuration
+
+The project supports sending notifications through two ntfy servers:
+
+    Public: https://ntfy.sh (no authentication required).
+    Private: Your own ntfy server (requires Bearer Token authentication).
+
+**Private server only**:
+- Create a config.env file in the project root directory with the following content:
+  ```
+  NTFY_TOKEN_PRIVATE=your_bearer_token
+  ```
+- How to obtain a Bearer Token:
+  - Use the ntfy token command via the CLI, or log in to the web interface and navigate to the Account section.
+  - Generate an access token and add it to the config.env file.
+- To send a notification using the private server, use: enviarNotificacion('Test notification', 'private');
+
 # Images
 UI:
 

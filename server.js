@@ -2,10 +2,11 @@
 const express = require('express');
 const axios = require('axios');
 const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, 'config.env') });
 const fs = require('fs');
 const metas = require('./metas');
 const app = express();
-const { PORT, MINUTOSAVISO, REPETIR, NTFY_TOPIC } = require('./config');
+const { PORT, MINUTOSAVISO, REPETIR, NTFY } = require('./config');
 const seleccionPath = path.join(__dirname, 'seleccion.json');
 
 // Middleware
@@ -44,11 +45,11 @@ function guardarSeleccionEnArchivo({ seleccion, minutosAviso }) {
 async function verificarYNotificar() {
   const ahora = new Date();
 
-  Object.entries(seleccionPorMeta).forEach(([nombre, horasSeleccionadas]) => {
+  for (const [nombre, horasSeleccionadas] of Object.entries(seleccionPorMeta)) {
     const meta = metas.find(b => b.nombre === nombre);
-    if (!meta) return;
+    if (!meta) continue;
 
-    horasSeleccionadas.forEach(horario => {
+    for (const horario of horasSeleccionadas) {
       const [h, m] = horario.split(':').map(Number);
 
       const horaAviso = new Date();
@@ -59,26 +60,47 @@ async function verificarYNotificar() {
         ahora.getMinutes() === horaAviso.getMinutes()
       ) {
         const key = `${nombre}-${horario}`;
+
         if (!enviadosHoy.has(key)) {
           const mensaje = `⚔️ ${nombre} at ${horario}.\n📍 WP: ${meta.puntoRuta}`;
-          enviarNotificacion(mensaje);
-          enviadosHoy.add(key);
-          console.log(`Notificacion enviada: ${nombre} (${horario})`);
+
+          const enviado = await enviarNotificacion(mensaje);
+
+          if (enviado) {
+            enviadosHoy.add(key);
+            console.log(`Notificacion enviada: ${nombre} (${horario})`);
+          } else {
+            console.log(`Error al enviar notificacion: ${nombre} (${horario})`);
+          }
         }
       }
-    });
-  });
+    }
+  }
 }
 
 // Enviar notificacion NTFY
-async function enviarNotificacion(mensaje) {
+async function enviarNotificacion(mensaje, servidor = 'public') {
   try {
-    await axios.post(`https://ntfy.sh/${NTFY_TOPIC}`, mensaje, {
-      headers: {
-        'Title': 'Notify Meta GW2',
-        'Priority': 'high'
-      }
-    });
+    const ntfy = NTFY[servidor];
+
+    if (!ntfy) {
+      throw new Error(`Servidor ntfy desconocido: ${servidor}`);
+    }
+
+    const token = servidor === 'private'
+      ? process.env.NTFY_TOKEN_PRIVATE
+      : null;
+
+    const headers = {
+      'Title': 'Notify Meta GW2',
+      'Priority': 'high'
+    };
+
+    if (servidor === 'private' && token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    await axios.post(`${ntfy.url}/${ntfy.topic}`, mensaje, { headers });
   } catch (err) {
     console.error(`Error al enviar notificacion: ${err.message}`);
   }
